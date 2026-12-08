@@ -45,7 +45,7 @@ const ShmHeader = struct {
 /// Args:
 ///     name: The name of the shared memory segment to close.
 pub fn posixForceClose(name: []const u8) void {
-    var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+    var buffer: [std.fs.max_name_bytes]u8 = @splat(0);
     const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
     const rc = std.c.shm_unlink(name_z);
     _ = rc;
@@ -165,7 +165,7 @@ pub const PosixBackend = struct {
             .EXCL = true,
         };
 
-        var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+        var buffer: [std.fs.max_name_bytes]u8 = @splat(0);
         const name_z = try std.fmt.bufPrintZ(&buffer, "{s}", .{name});
         const fd = std.c.shm_open(name_z, @bitCast(flags), permissions);
         switch (std.c.errno(fd)) {
@@ -216,7 +216,7 @@ pub const PosixBackend = struct {
             .ACCMODE = .RDWR,
         };
 
-        var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+        var buffer: [std.fs.max_name_bytes]u8 = @splat(0);
         const name_z = try std.fmt.bufPrintZ(&buffer, "{s}", .{name});
         const fd = std.c.shm_open(name_z, @bitCast(flags), permissions);
 
@@ -282,7 +282,7 @@ pub const PosixBackend = struct {
         _ = std.c.munmap(@ptrCast(@alignCast(mapping.data.ptr)), @intCast(mapping.size));
         _ = std.c.close(@intCast(mapping.fd));
         if (mapping.is_owner) {
-            var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+            var buffer: [std.fs.max_name_bytes]u8 = @splat(0);
             const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
             _ = std.c.shm_unlink(name_z);
         }
@@ -308,7 +308,7 @@ pub const PosixBackend = struct {
             .ACCMODE = .RDONLY,
         };
 
-        var buffer = [_]u8{0} ** std.fs.max_path_bytes;
+        var buffer: [std.fs.max_path_bytes]u8 = @splat(0);
         const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
 
         const rc = std.c.shm_open(name_z, @bitCast(flags));
@@ -388,7 +388,7 @@ pub const WindowsBackend = struct {
     fn create(context: *anyopaque, name: []const u8, size: usize) !RawMapping {
         assert(exists(context, name) == false);
 
-        var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+        var buffer: [std.fs.max_path_bytes]u8 = @splat(0);
         const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
 
         const handle_maybe: ?std.os.windows.HANDLE = winMem.CreateFileMappingA(
@@ -443,7 +443,7 @@ pub const WindowsBackend = struct {
     fn open(context: *anyopaque, name: []const u8) !RawMapping {
         assert(exists(context, name) == true);
 
-        var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+        var buffer: [std.fs.max_path_bytes]u8 = @splat(0);
         const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
 
         const handle_flags: winMem.FILE_MAP = .{
@@ -521,7 +521,7 @@ pub const WindowsBackend = struct {
     /// segment doesn't exist or that there was an error checking for its existence.
     fn exists(context: *anyopaque, name: []const u8) bool {
         _ = context;
-        var buffer = [_]u8{0} ** std.fs.max_name_bytes;
+        var buffer: [std.fs.max_path_bytes]u8 = @splat(0);
         const name_z = std.fmt.bufPrintZ(&buffer, "{s}", .{name}) catch unreachable;
 
         const handle_flags: winMem.FILE_MAP = .{
@@ -684,7 +684,7 @@ pub const MemfdBackend = struct {
             self.allocator,
         );
 
-        const memfd_path_buf: []const u8 = .{0} ** std.fs.max_path_bytes;
+        const memfd_path_buf: []const u8 = &@as([std.fs.max_path_bytes]u8, @splat(0));
         const memfd_path = try std.fmt.bufPrint(
             &memfd_path_buf,
             "/proc/{d}/fd/{d}",
@@ -962,7 +962,7 @@ pub const SharedMappingMeta = struct {
         name: []const u8,
         allocator: std.mem.Allocator,
     ) !@This() {
-        const buf: []const u8 = .{0} ** std.fs.max_path_bytes;
+        const buf: []const u8 = @as([std.fs.max_path_bytes]u8, @splat(0));
         const file_name = try std.fmt.bufPrint(buf, "{s}-meta.json", .{name});
 
         const contents = meta_dir.readFileAlloc(allocator, file_name, 4096);
@@ -996,7 +996,7 @@ pub const SharedMappingMeta = struct {
             },
         )});
 
-        var name_buf = [_]u8{0} ** std.fs.max_name_bytes;
+        var name_buf: [std.fs.max_path_bytes]u8 = @splat(0);
         const name_ext = try std.fmt.bufPrint(
             &name_buf,
             "{s}-meta.json",
@@ -1015,7 +1015,7 @@ pub const SharedMappingMeta = struct {
 };
 
 pub const SharedBytes = struct {
-    name: [std.fs.max_name_bytes]u8 = [_]u8{0} ** std.fs.max_name_bytes,
+    name: [std.fs.max_name_bytes]u8 = @splat(0),
     name_len: usize = 0,
     mapping: RawMapping,
     meta_dir: std.Io.Dir,
@@ -1221,7 +1221,7 @@ test "SharedMemory - Single Struct" {
 
 test "SharedMemory - Array Fixed Length" {
     const array_size = 20;
-    var expected = [_]i32{0} ** array_size;
+    var expected: [array_size]i32 = @splat(0);
     for (0..array_size) |i| {
         expected[i] = @intCast(i * 2);
     }
@@ -1263,7 +1263,7 @@ test "SharedMemory - Array Fixed Length" {
 
 test "SharedMemory - Array Runtime Length" {
     const array_size = 20;
-    var expected = [_]i32{0} ** array_size;
+    var expected: [array_size]i32 = @splat(0);
     for (0..array_size) |i| {
         expected[i] = @intCast(i * 2);
     }
